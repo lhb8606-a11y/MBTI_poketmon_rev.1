@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>내 단짝 포켓몬을 찾아라!</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+@font-face {
+font-family: 'DungGeunMo';
+src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/DungGeunMo.woff') format('woff');
+}
+
+:root {
+--bg-color: #2c2724;
+--text-color: #f0e6d2;
+--accent-color: #8a5a44;
+--hover-color: #a36f55;
+--box-bg: #4a413a;
+--border-outer: #1c1815;
+--border-inner: #7d6b5d;
+--dex-color: #e6b981;
+}
+
+body {
+background-color: var(--bg-color);
+color: var(--text-color);
+font-family: 'DungGeunMo', sans-serif;
+display: flex;
+justify-content: center;
+align-items: flex-start; /* 모바일 잘림 방지 (상단부터 배치) /
+min-height: 100svh; / 모바일 브라우저 주소창 무시하는 실제 뷰포트 높이 /
+margin: 0;
+padding: 20px 0; / 위아래 여백 /
+background-image: radial-gradient(var(--border-outer) 1px, transparent 1px);
+background-size: 15px 15px;
+overflow-y: auto; / 내용이 길면 스크롤 허용 */
+box-sizing: border-box;
+}
+
+#game-container {
+width: 95%; /* 모바일 좌우 여백 /
+max-width: 650px;
+background-color: var(--box-bg);
+border: 6px solid var(--border-outer);
+border-radius: 16px;
+box-shadow: inset 0 0 0 4px var(--border-inner), 0 20px 40px rgba(0,0,0,0.8);
+padding: 30px 20px; / 모바일 대응 패딩 축소 /
+text-align: center;
+position: relative;
+margin: auto; / 세로 중앙 정렬 보조 */
+box-sizing: border-box;
+z-index: 10;
+}
+
+.screen { display: none; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 400px; }
+.active { display: flex; }
+
+/* 🔥 클래식 게임 오프닝 대화창 🔥 */
+#intro-dialogue {
+background: #fff;
+color: #000;
+border: 4px solid #000;
+border-radius: 8px;
+padding: 20px;
+width: 100%;
+box-sizing: border-box;
+position: relative;
+text-align: left;
+margin-top: 15px;
+min-height: 100px;
+line-height: 1.6;
+font-size: 18px;
+box-shadow: 4px 4px 0 rgba(0,0,0,0.5);
+}
+#intro-dialogue::after {
+content: '▼';
+position: absolute;
+bottom: 10px;
+right: 15px;
+color: var(--accent-color);
+animation: bounce 0.8s infinite;
+}
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+
+/* 오프닝 화면 요소 */
+#title-logo { font-size: 38px; color: #fff; text-shadow: 4px 4px 0 var(--border-outer); margin-bottom: 5px; word-break: keep-all; line-height: 1.2; }
+.professor-img { width: 120px; margin-top: 10px; filter: drop-shadow(3px 3px 0 var(--border-outer)); }
+.blink-box { animation: blink 1.2s infinite; font-size: 20px; cursor: pointer; padding: 15px 30px; border: 3px solid var(--text-color); background: var(--border-outer); transition: 0.2s; width: 80%; max-width: 300px; }
+.blink-box:hover { background-color: var(--accent-color); border-color: #fff; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+.creator-credit { margin-top: 20px; font-size: 12px; color: #9c8e81; }
+
+/* 로딩 화면 */
+#loading { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--box-bg); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; border-radius: 10px; border: 4px solid var(--border-outer); }
+#loading-percent { font-size: 56px; color: var(--dex-color); margin-bottom: 15px; }
+#loading-step { font-size: 18px; line-height: 1.5; color: #a0978d; }
+
+/* 퀴즈 화면 */
+#progress-bar { font-size: 16px; color: var(--dex-color); margin-bottom: 20px; width: 100%; text-align: left; border-bottom: 2px dashed var(--border-inner); padding-bottom: 10px; }
+#question-text { font-size: 20px; margin-bottom: 25px; line-height: 1.6; text-align: left; width: 100%; word-break: keep-all; }
+.option-btn { width: 100%; background: var(--border-outer); color: var(--text-color); border: 2px solid var(--border-inner); padding: 16px; border-radius: 6px; cursor: pointer; text-align: left; font-size: 15px; margin-bottom: 10px; font-family: 'DungGeunMo'; transition: 0.1s; word-break: keep-all; line-height: 1.4; }
+.option-btn:hover, .option-btn.focused { background: var(--accent-color); border-color: #fff; transform: translateX(5px); }
+.option-btn.focused::before { content: '▶ '; color: var(--dex-color); }
+
+/* 몬스터볼 애니메이션 */
+.ball-path { position: relative; width: 100%; height: 100px; margin-bottom: 20px; display: flex; justify-content: center; align-items: center; }
+.monster-ball { width: 60px; height: 60px; background: linear-gradient(to bottom, #ff0000 47%, #000 47%, #000 53%, #ffffff 53%); border: 4px solid #000; border-radius: 50%; position: absolute; opacity: 0; }
+.monster-ball::after { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 14px; height: 14px; background: white; border: 4px solid #000; border-radius: 50%; z-index: 2; }
+.roll-active { animation: roll-in 1.2s forwards ease-out; }
+@keyframes roll-in { 0% { transform: translateX(-250px) rotate(-720deg); opacity: 1; } 100% { transform: translateX(0) rotate(0deg); opacity: 1; } }
+.shake-active { animation: poke-shake 1.8s forwards ease-in-out; opacity: 1; transform: translateX(0) rotate(0deg); }
+@keyframes poke-shake { 0% { transform: translateX(0) rotate(0deg); } 10% { transform: translateX(-15px) rotate(-25deg); } 20% { transform: translateX(15px) rotate(25deg); } 30% { transform: translateX(-10px) rotate(-15deg); } 100% { transform: translateX(0) rotate(0deg); } }
+.flash-effect { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: white; opacity: 0; z-index: 999; pointer-events: none; }
+.flash-active { animation: flash-ani 1s forwards; }
+@keyframes flash-ani { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 결과 화면 & 포켓몬 배경 후광(Aura) 효과 */
+.pokemon-display { position: relative; width: 220px; height: 220px; margin: 10px 0; display: none; justify-content: center; align-items: center; }
+.pokemon-aura { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(230, 185, 129, 0.6) 40%, transparent 70%); box-shadow: 0 0 30px rgba(230, 185, 129, 0.4); z-index: 1; animation: pulse-aura 3s infinite alternate ease-in-out; }
+.pokemon-aura::before { content: ''; position: absolute; top: -20px; left: -20px; right: -20px; bottom: -20px; background: conic-gradient(from 0deg, transparent 0deg 15deg, rgba(255, 255, 255, 0.4) 15deg 30deg, transparent 30deg 45deg, rgba(255, 255, 255, 0.4) 45deg 60deg, transparent 60deg 75deg, rgba(255, 255, 255, 0.4) 75deg 90deg, transparent 90deg 105deg, rgba(255, 255, 255, 0.4) 105deg 120deg, transparent 120deg 135deg, rgba(255, 255, 255, 0.4) 135deg 150deg, transparent 150deg 165deg, rgba(255, 255, 255, 0.4) 165deg 180deg, transparent 180deg 195deg, rgba(255, 255, 255, 0.4) 195deg 210deg, transparent 210deg 225deg, rgba(255, 255, 255, 0.4) 225deg 240deg, transparent 240deg 255deg, rgba(255, 255, 255, 0.4) 255deg 270deg, transparent 270deg 285deg, rgba(255, 255, 255, 0.4) 285deg 300deg, transparent 300deg 315deg, rgba(255, 255, 255, 0.4) 315deg 330deg, transparent 330deg 345deg, rgba(255, 255, 255, 0.4) 345deg 360deg); border-radius: 50%; animation: spin-burst 15s linear infinite; mask-image: radial-gradient(circle, black 30%, transparent 70%); -webkit-mask-image: radial-gradient(circle, black 30%, transparent 70%); }
+@keyframes pulse-aura { 0% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.8; } 100% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; } }
+@keyframes spin-burst { 100% { transform: rotate(360deg); } }
+
+#pokemon-img { position: relative; z-index: 2; width: 160px; height: 160px; object-fit: contain; filter: drop-shadow(3px 5px 8px rgba(0,0,0,0.7)); }
+
+.dex-tag { font-size: 16px; color: var(--dex-color); background: var(--border-outer); padding: 5px 15px; border-radius: 20px; margin-bottom: 10px; border: 1px solid var(--border-inner); }
+#pokemon-name { font-size: 28px; color: #fff; margin-bottom: 5px; text-shadow: 2px 2px 0 #000; }
+#mbti-result { font-size: 20px; color: var(--dex-color); letter-spacing: 2px; }
+#pokemon-desc { font-size: 15px; line-height: 1.6; text-align: left; background: var(--border-outer); padding: 20px; border-radius: 8px; margin-bottom: 20px; width: 100%; box-sizing: border-box; word-break: keep-all; }
+
+.action-btns { display: flex; gap: 10px; width: 100%; flex-wrap: wrap; }
+.action-btns button { flex: 1; min-width: 120px; padding: 16px; border: 2px solid var(--border-inner); cursor: pointer; font-family: 'DungGeunMo'; font-size: 16px; color: #fff; border-radius: 8px; transition: 0.2s;}
+#retry-btn { background: #444; }
+#share-btn { background: var(--accent-color); }
+</style>
+</head>
+<body>
+
+<audio id="bgm-main" loop preload="auto">
+<source src="bgm.mp3" type="audio/mp3">
+<source src="https://play.pokemonshowdown.com/audio/hgss-johto-route-3.mp3" type="audio/mp3">
+</audio>
+<audio id="sfx-roll" preload="auto"><source src="https://play.pokemonshowdown.com/audio/sfx/rocktomb.mp3" type="audio/mp3"></audio>
+<audio id="sfx-shake" preload="auto"><source src="https://play.pokemonshowdown.com/audio/sfx/pound.mp3" type="audio/mp3"></audio>
+<audio id="sfx-appear" preload="auto"><source src="https://play.pokemonshowdown.com/audio/evolution.mp3" type="audio/mp3"></audio>
+
+<div class="flash-effect" id="flash"></div>
+
+<div id="game-container">
+<div id="loading">
+<div id="loading-percent">0%</div>
+<div id="loading-step">시스템 부팅 중...</div>
+</div>
+
+<div id="start-screen" class="screen">
+<div id="title-logo">내 단짝 포켓몬을<br>찾아라!</div>
+<img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/25.gif" class="professor-img" alt="Pikachu">
+
+<div id="intro-dialogue">
+<span id="intro-text">오박사: 오오, 어서 오너라!<br><br>포켓몬 성향 분석 센터에 온 것을 환영한다. 몇 가지 질문에 답하면 너의 영혼과 이어질 단짝 포켓몬을 찾아주마!</span>
+</div>
+
+<div class="blink-box" id="start-btn" style="margin-top: 25px;">게임 시작하기</div>
+<div class="creator-credit">Made by e_eoneom</div>
+</div>
+
+<div id="quiz-screen" class="screen" style="justify-content: flex-start;">
+<div id="progress-bar">Q 1 / --</div>
+<div id="question-text">질문을 불러오고 있습니다...</div>
+<div id="options-container"></div>
+</div>
+
+<div id="evolution-screen" class="screen">
+<div class="ball-path">
+<div class="monster-ball" id="moving-ball"></div>
+</div>
+<h2 style="color: #fff; margin-top: 20px;" id="evo-text">앗! 야생의 포켓몬이 나타났다!</h2>
+</div>
+
+<div id="result-screen" class="screen" style="justify-content: flex-start;">
+<div class="dex-tag" id="pokemon-dex-num">No. 000</div>
+<div id="pokemon-name">포켓몬 이름</div>
+<div id="mbti-result">MBTI</div>
+
+<div class="pokemon-display" id="pokemon-display">
+<div class="pokemon-aura"></div>
+<img id="pokemon-img" src="" alt="Partner" crossorigin="anonymous">
+</div>
+
+<div id="pokemon-desc">설명</div>
+<div class="action-btns" id="action-btns-area">
+<button id="retry-btn">다시 하기</button>
+<button id="share-btn">결과 이미지 저장</button>
+</div>
+</div>
+</div>
+
+<script>
+const SHEET_ID = '1P_H7oN09jGbxHvGkvmnsVB4hSHgOnYCMr7IFk-sC79E';
+
+function loadGoogleSheetJSONP(sheetName) {
+return new Promise((resolve, reject) => {
+const callbackName = 'gviz_' + Math.floor(Math.random() * 100000);
+window[callbackName] = function(data) {
+const rows = data.table.rows.map(row =>
+row.c.map(col => (col && col.v !== null && col.v !== undefined) ? col.v : '')
+);
+delete window[callbackName];
+script.remove();
+resolve(rows);
+};
+const script = document.createElement('script');
+script.src = https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?sheet=${encodeURIComponent(sheetName)}&tqx=responseHandler:${callbackName}`;
+script.onerror = () => reject(new Error('네트워크 차단됨'));
+document.head.appendChild(script);
+});
+}
+
+let questions = [];
+let pokemonDB = [];
+let currentQIndex = 0;
+let scores = { A: [], B: [], C: [], D: [] };
+let selectedOptionIdx = 0;
+
+window.onload = () => { init(); };
+
+async function init() {
+const percentEl = document.getElementById('loading-percent');
+const stepEl = document.getElementById('loading-step');
+
+try {
+stepEl.innerText = "데이터 안전 통신망 구축 중...";
+const qRows = await loadGoogleSheetJSONP('질문리스트');
+percentEl.innerText = "50%";
+
+let tempQ = null;
+qRows.forEach(row => {
+if (row.length < 2) return;
+const text = String(row[1]).trim();
+if (!text || text.includes("질문 및 보기")) return;
+
+const valA = parseInt(row[2]) || 0;
+const valB = parseInt(row[3]) || 0;
+const valC = parseInt(row[4]) || 0;
+const valD = parseInt(row[5]) || 0;
+const totalScore = valA + valB + valC + valD;
+
+if (totalScore === 0) {
+if (tempQ && tempQ.options.length > 0) questions.push(tempQ);
+tempQ = { text: text, options: [] };
+} else if (tempQ) {
+tempQ.options.push({ text: text, A: valA, B: valB, C: valC, D: valD });
+}
+});
+if (tempQ && tempQ.options.length > 0) questions.push(tempQ);
+
+stepEl.innerText = "도감 데이터 동기화 중...";
+const dbRows = await loadGoogleSheetJSONP('경우의수');
+percentEl.innerText = "90%";
+
+pokemonDB = dbRows.map((row, idx) => {
+if (idx === 0 || isNaN(parseInt(row[0]))) return null;
+return { A: parseInt(row[0]), B: parseInt(row[1]), C: parseInt(row[2]), D: parseInt(row[3]), name: row[4], dexNum: row[5], desc: row[6] };
+}).filter(p => p !== null);
+
+percentEl.innerText = "100%";
+setTimeout(() => {
+document.getElementById('loading').style.display = 'none';
+show('start-screen');
+}, 600);
+
+} catch (e) {
+percentEl.innerText = "ERR";
+stepEl.innerHTML = <span style="color:#ff6b6b"&gt;로드 실패!&lt;br&gt;인터넷 연결을 확인하세요.&lt;/span>;
+}
+}
+
+function show(id) {
+document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+}
+
+function startTest() {
+const bgm = document.getElementById('bgm-main');
+bgm.volume = 0.4;
+bgm.play().catch(e => console.log('오디오가 차단되었습니다.'));
+
+scores = { A: [], B: [], C: [], D: [] };
+currentQIndex = 0;
+show('quiz-screen');
+renderQuestion();
+}
+
+function renderQuestion() {
+if (currentQIndex >= questions.length) { triggerAnimation(); return; }
+const q = questions[currentQIndex];
+document.getElementById('progress-bar').innerText = [ Q${currentQIndex + 1} / ${questions.length} ];
+document.getElementById('question-text').innerText = q.text;
+
+const container = document.getElementById('options-container');
+container.innerHTML = '';
+selectedOptionIdx = 0;
+
+// 🔥 순차 정렬 로직 (점수 합계 기준 1~5점 순으로 정렬) 🔥
+const sortedOptions = [...q.options].sort((a, b) => {
+const scoreA = a.A + a.B + a.C + a.D;
+const scoreB = b.A + b.B + b.C + b.D;
+return scoreA - scoreB;
+});
+
+sortedOptions.forEach((opt, idx) => {
+const b = document.createElement('button');
+b.className = 'option-btn' + (idx === 0 ? ' focused' : '');
+b.innerText = opt.text;
+b.onclick = () => {
+['A','B','C','D'].forEach(k => { if(opt[k]>0) scores[k].push(opt[k]); });
+currentQIndex++; renderQuestion();
+};
+b.onmouseover = () => {
+document.querySelectorAll('.option-btn').forEach(btn => btn.classList.remove('focused'));
+selectedOptionIdx = idx;
+b.classList.add('focused');
+};
+container.appendChild(b);
+});
+}
+
+function triggerAnimation() {
+show('evolution-screen');
+const ball = document.getElementById('moving-ball');
+const evoText = document.getElementById('evo-text');
+const sfxRoll = document.getElementById('sfx-roll');
+const sfxShake = document.getElementById('sfx-shake');
+const sfxAppear = document.getElementById('sfx-appear');
+
+ball.classList.remove('roll-active', 'shake-active');
+void ball.offsetWidth;
+
+ball.classList.add('roll-active');
+evoText.innerText = "야생의 포켓몬이 나타났다!";
+sfxRoll.volume = 0.4; sfxRoll.play();
+
+setTimeout(() => {
+ball.classList.remove('roll-active');
+ball.classList.add('shake-active');
+evoText.innerText = "앗! 볼이 격렬하게 흔들린다...!";
+
+sfxShake.volume = 0.5; sfxShake.play();
+setTimeout(() => { sfxShake.currentTime = 0; sfxShake.play(); }, 600);
+setTimeout(() => { sfxShake.currentTime = 0; sfxShake.play(); }, 1200);
+
+setTimeout(() => {
+sfxAppear.volume = 0.6; sfxAppear.play();
+document.getElementById('flash').classList.add('flash-active');
+
+setTimeout(() => {
+finalizeResult();
+document.getElementById('flash').classList.remove('flash-active');
+ball.classList.remove('shake-active');
+}, 500);
+}, 1800);
+}, 1200);
+}
+
+function calculateAvgScores() {
+return ['A','B','C','D'].map(k => {
+const v = scores[k];
+if (v.length === 0) return 3;
+const avg = v.reduce((a,b)=>a+b, 0) / v.length;
+if (avg < 2.4) return 1;
+if (avg < 2.8) return 2;
+if (avg <= 3.2) return 3;
+if (avg <= 3.6) return 4;
+return 5;
+});
+}
+
+function judgeMBTI(avgScoresArr) {
+const res = [];
+const axes = [
+{ k: 'A', h: 'E', l: 'I' }, { k: 'B', h: 'N', l: 'S' },
+{ k: 'C', h: 'T', l: 'F' }, { k: 'D', h: 'J', l: 'P' }
+ ];
+
+axes.forEach((a, idx) => {
+const val = avgScoresArr[idx];
+const v = scores[a.k];
+
+if (val === 5) res.push(a.h);
+else if (val === 4) res.push(a.h.toLowerCase());
+else if (val === 1) res.push(a.l);
+else if (val === 2) res.push(a.l.toLowerCase());
+else {
+const ext = v.filter(x => x === 1 || x === 5).length;
+res.push(ext >= v.length / 2 ? a.h.toLowerCase() : a.l.toLowerCase());
+}
+});
+return res.join('');
+}
+
+function finalizeResult() {
+show('result-screen');
+const finalScores = calculateAvgScores();
+const resultMBTI = judgeMBTI(finalScores);
+document.getElementById('mbti-result').innerText = [ 성격 유형 :${resultMBTI} ]`;
+
+const found = pokemonDB.find(p => p.A === finalScores[0] && p.B === finalScores[1] && p.C === finalScores[2] && p.D === finalScores[3]);
+
+if (found) {
+document.getElementById('pokemon-name').innerText = found.name;
+document.getElementById('pokemon-desc').innerText = found.desc;
+
+const numPad = String(found.dexNum).padStart(3, '0');
+document.getElementById('pokemon-dex-num').innerText = No. ${numPad}`;
+
+const numInt = parseInt(found.dexNum, 10);
+const img = document.getElementById('pokemon-img');
+
+if (!isNaN(numInt)) {
+img.src = https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${numInt}.png`;
+img.onload = () => { document.getElementById('pokemon-display').style.display = 'flex'; };
+} else {
+document.getElementById('pokemon-display').style.display = 'none';
+}
+} else {
+document.getElementById('pokemon-name').innerText = "미싱노(오류)";
+document.getElementById('pokemon-desc').innerText = "도감 데이터를 찾을 수 없습니다.";
+}
+}
+
+document.getElementById('start-btn').onclick = startTest;
+document.getElementById('retry-btn').onclick = () => {
+document.getElementById('bgm-main').currentTime = 0;
+document.getElementById('pokemon-display').style.display = 'none';
+startTest();
+};
+
+document.getElementById('share-btn').onclick = () => {
+const container = document.getElementById('game-container');
+const btnArea = document.getElementById('action-btns-area');
+
+btnArea.style.display = 'none';
+
+html2canvas(container, {
+useCORS: true,
+backgroundColor: '#4a413a',
+scale: 2
+}).then(canvas => {
+btnArea.style.display = 'flex';
+
+canvas.toBlob(blob => {
+try {
+const item = new ClipboardItem({ "image/png": blob });
+navigator.clipboard.write([item]).then(() => {
+alert("🎉 결과 이미지가 복사되었습니다!\n카카오톡 등에 붙여넣기(Ctrl+V) 해보세요.");
+}).catch(err => downloadImageFallback(canvas));
+} catch(e) { downloadImageFallback(canvas); }
+}, 'image/png');
+}).catch(err => {
+btnArea.style.display = 'flex';
+alert("캡처 중 오류가 발생했습니다.");
+});
+};
+
+function downloadImageFallback(canvas) {
+const link = document.createElement('a');
+link.download = 'My_Pokemon_Partner.png';
+link.href = canvas.toDataURL('image/png');
+link.click();
+alert("복사 권한이 제한되어 파일로 다운로드되었습니다!");
+}
+</script>
+</body>
+</html>
